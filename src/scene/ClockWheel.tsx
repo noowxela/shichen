@@ -1,6 +1,7 @@
 import { useMemo, useRef } from "react";
 import type { ThreeEvent } from "@react-three/fiber";
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { SHICHEN } from "../data/shichen";
 import {
   angleDegFromMinutes,
@@ -23,6 +24,23 @@ type Props = {
   onSelectIndex: (index: number) => void;
 };
 
+function createTickGeometry() {
+  const boxes = Array.from({ length: 24 }, (_, hour) => {
+    const rad = (90 - hour * 15) * (Math.PI / 180);
+    const long = hour % 2 === 0;
+    const len = long ? 0.32 : 0.18;
+    const mid = 4.92 - len / 2;
+    const box = new THREE.BoxGeometry(len, long ? 0.045 : 0.025, 0.04);
+    const matrix = new THREE.Matrix4().makeRotationZ(rad);
+    matrix.setPosition(Math.cos(rad) * mid, Math.sin(rad) * mid, 0.13);
+    return box.applyMatrix4(matrix);
+  });
+  const merged = mergeGeometries(boxes);
+  if (!merged) throw new Error("Unable to merge clock ticks");
+  for (const box of boxes) box.dispose();
+  return merged;
+}
+
 export function ClockWheel({
   minutes,
   selectedIndex,
@@ -39,6 +57,8 @@ export function ClockWheel({
       ),
     [],
   );
+
+  const tickGeometry = useMemo(createTickGeometry, []);
 
   const toLocal = (event: ThreeEvent<PointerEvent>) => {
     const point = event.point.clone();
@@ -153,23 +173,9 @@ export function ClockWheel({
         );
       })}
 
-      {Array.from({ length: 24 }, (_, hour) => {
-        const deg = 90 - hour * 15;
-        const rad = (deg * Math.PI) / 180;
-        const long = hour % 2 === 0;
-        const len = long ? 0.32 : 0.18;
-        const mid = 4.92 - len / 2;
-        return (
-          <mesh
-            key={hour}
-            position={[Math.cos(rad) * mid, Math.sin(rad) * mid, 0.13]}
-            rotation={[0, 0, rad]}
-          >
-            <boxGeometry args={[len, long ? 0.045 : 0.025, 0.04]} />
-            <meshStandardMaterial color="#d9c29a" metalness={0.4} roughness={0.4} />
-          </mesh>
-        );
-      })}
+      <mesh geometry={tickGeometry}>
+        <meshStandardMaterial color="#d9c29a" metalness={0.4} roughness={0.4} />
+      </mesh>
 
       <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 0.12]} castShadow>
         <cylinderGeometry args={[1.28, 1.38, 0.28, 32]} />
